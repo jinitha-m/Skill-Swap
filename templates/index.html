@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% block title %}SkillSwap - AI-Powered Peer-to-Peer Learning Platform{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <h1 class="display-4 mb-4 brand-gradient fw-bold">🎓 SkillSwap</h1>
+  <p class="lead mb-5">AI-Powered Peer-to-Peer Learning Platform</p>
+  <p class="text-muted mb-5">Empowering students to teach, learn, and grow together through intelligent skill matching.</p>
+
+  <!-- Prominent Signup/Login Section -->
+  <div class="row mt-5 mb-5">
+    <div class="col-12 col-md-8 offset-md-2">
+      <div class="card card-elevated shadow-lg border-0">
+        <div class="card-body p-5">
+          <h3 class="card-title mb-4">Get Started</h3>
+          <p class="text-muted mb-4">Join SkillSwap to start teaching and learning with peers</p>
+          <div class="d-grid gap-3 d-md-flex justify-content-md-center">
+            <a href="/app/signup/" class="btn btn-success btn-lg px-5">
+              <i class="bi bi-person-plus"></i> Sign Up
+            </a>
+            <a href="/app/login/" class="btn btn-primary btn-lg px-5">
+              <i class="bi bi-box-arrow-in-right"></i> Login
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mt-4">
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card card-elevated h-100">
+        <div class="card-body text-center">
+          <h5 class="card-title">📊 Dashboard</h5>
+          <p class="card-text text-muted">View your stats, progress, and quick access to features.</p>
+          <a href="/app/dashboard/" class="btn btn-primary">Go to Dashboard</a>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card card-elevated h-100">
+        <div class="card-body text-center">
+          <h5 class="card-title">👤 Profile</h5>
+          <p class="card-text text-muted">Manage your skills, preferences, and learning goals.</p>
+          <a href="/app/profile/" class="btn btn-primary">Manage Profile</a>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card card-elevated h-100">
+        <div class="card-body text-center">
+          <h5 class="card-title">🔍 Find Tutors</h5>
+          <p class="card-text text-muted">AI-powered recommendations to find the perfect tutor.</p>
+          <a href="/app/recommend/" class="btn btn-primary">Get Recommendations</a>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card card-elevated h-100">
+        <div class="card-body text-center">
+          <h5 class="card-title">📚 Explore</h5>
+          <p class="card-text text-muted">Discover learning opportunities and assign sessions.</p>
+          <a href="/app/assign/" class="btn btn-primary">Explore</a>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card card-elevated h-100">
+        <div class="card-body text-center">
+          <h5 class="card-title">📖 Slides & Demo</h5>
+          <p class="card-text text-muted">Interactive demo and API documentation.</p>
+          <a href="/slides/" class="btn btn-primary">View Slides</a>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card card-elevated h-100">
+        <div class="card-body text-center">
+          <h5 class="card-title">🚀 React App</h5>
+          <p class="card-text text-muted">Access the modern React frontend interface.</p>
+          <a href="http://localhost:3000" target="_blank" class="btn btn-outline-primary">Open React App</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row mt-4">
+    <div class="col-12">
+      <div class="card card-elevated">
+        <div class="card-body">
+          <h5 class="card-title">API Endpoints</h5>
+          <div class="text-start">
+            <ul class="list-unstyled">
+              <li><code>GET /api/users/list/</code> - List all users</li>
+              <li><code>GET /api/users/profile/?email=...</code> - Get user profile</li>
+              <li><code>POST /api/users/profile/update/</code> - Update profile</li>
+              <li><code>POST /api/users/recommend/</code> - Get tutor recommendations</li>
+              <li><code>POST /api/users/assign/</code> - Assign top tutor</li>
+              <li><code>GET /api/ai/skills/</code> - Get canonical skills</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

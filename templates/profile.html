@@ -1,0 +1,382 @@
+{% extends 'base.html' %}
+{% block title %}Profile · SkillSwap{% endblock %}
+{% block content %}
+<style>
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+</style>
+<section class="p-4 p-md-5 rounded-4 mb-4" style="background: linear-gradient(135deg,#0ea5e9 0%, #1d4ed8 100%); color:#fff; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+  <div class="d-flex align-items-end justify-content-between">
+    <div>
+      <h2 class="mb-2 fw-bold"><i class="bi bi-person-badge"></i> Your Profile</h2>
+      <p class="mb-0" style="opacity:.95; font-size: 1.1rem;">Manage your skills, take assessments, and showcase your expertise</p>
+    </div>
+    <div class="d-none d-md-block">
+      <a class="btn btn-light me-2" href="/app/recommend/">
+        <i class="bi bi-search"></i> Find Tutors
+      </a>
+      <a class="btn btn-outline-light" href="/app/dashboard/">
+        <i class="bi bi-speedometer2"></i> Dashboard
+      </a>
+    </div>
+  </div>
+</section>
+<div class="row g-4">
+  <div class="col-12 col-lg-5">
+    <div class="card card-elevated shadow-sm border-0">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="bi bi-pencil-square"></i> Edit Profile</h5>
+      </div>
+      <div class="card-body p-4">
+        <form id="profileForm" class="row g-3" onsubmit="return false;">
+          <div class="col-12">
+            <label class="form-label fw-semibold">
+              <i class="bi bi-code-slash"></i> Teach Skills <span class="text-danger">*</span>
+            </label>
+            <input class="form-control form-control-lg" name="teach" required />
+            <div class="form-text">
+              <i class="bi bi-lightbulb"></i> Enter skills separated by commas. You'll be asked to take a test to prove your knowledge.
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">
+              <i class="bi bi-globe"></i> Preferred Mode
+            </label>
+            <select class="form-select form-select-lg" name="mode">
+              <option value="">Select mode</option>
+              <option value="online">🌐 Online</option>
+              <option value="offline">🏫 Offline</option>
+              <option value="hybrid">🔄 Hybrid</option>
+            </select>
+          </div>
+          <div class="col-12 mt-4">
+            <button id="btnSave" type="button" class="btn btn-primary btn-lg px-5 w-100">
+              <i class="bi bi-check-circle"></i> Save Changes
+            </button>
+            <span id="spinSave" class="spinner-border spinner-border-sm text-primary ms-2" style="display:none"></span>
+          </div>
+        </form>
+        <div id="saveResult" class="mt-3"></div>
+      </div>
+    </div>
+    
+    <!-- Preferences Card -->
+    <div class="card card-elevated shadow-sm border-0 mt-4" id="preferencesCard" style="display:none;">
+      <div class="card-header bg-info text-white">
+        <h5 class="mb-0"><i class="bi bi-gear"></i> Preferences</h5>
+      </div>
+      <div class="card-body p-4" id="preferencesContent">
+      </div>
+    </div>
+  </div>
+  
+  <div class="col-12 col-lg-7">
+    <div class="card card-elevated shadow-sm border-0">
+      <div class="card-header bg-success text-white">
+        <div class="d-flex align-items-center justify-content-between">
+          <h5 class="mb-0"><i class="bi bi-award-fill"></i> Skill Badges & Certifications</h5>
+          <span class="badge bg-light text-success" id="skillCountBadge">0 Skills</span>
+        </div>
+      </div>
+      <div class="card-body p-4">
+        <div id="profileView">
+          <div class="text-center py-4">
+            <div class="spinner-border text-primary mb-3" role="status">
+              <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="text-muted">Loading your skills...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  // Get email from localStorage (set during login)
+  function getLoggedInEmail() {
+    try {
+      return localStorage.getItem('skillswap_email');
+    } catch(e) {
+      return null;
+    }
+  }
+  
+  // Load profile data into form
+  async function loadProfileIntoForm() {
+    const email = getLoggedInEmail();
+    if (!email) {
+      document.getElementById('profileForm').innerHTML = '<div class="col-12"><div class="alert alert-warning">Please <a href="/app/login/">login</a> first to edit your profile.</div></div>';
+      return;
+    }
+    
+    try {
+      const res = await fetch(api('/api/users/profile/?email=')+encodeURIComponent(email)).then(ok).catch(e=>({error:String(e)}));
+      if(res && !res.error) {
+        // Fill form with profile data (only if values exist, no placeholders)
+        if (res.skills_can_teach && res.skills_can_teach.length > 0) {
+          document.querySelector('[name="teach"]').value = res.skills_can_teach.join(', ');
+        }
+        if (res.preferred_mode) {
+          document.querySelector('[name="mode"]').value = res.preferred_mode;
+        }
+        
+        // Display profile view
+        displayProfileView(res);
+      }
+    } catch(e) {
+      console.error('Failed to load profile:', e);
+    }
+  }
+  
+  // Get badge color and icon for skill level
+  function getSkillBadgeInfo(level) {
+    const levels = {
+      'Expert': { color: 'danger', icon: '⭐', bg: 'bg-danger text-white' },
+      'Advanced': { color: 'warning', icon: '🏆', bg: 'bg-warning text-dark' },
+      'Intermediate': { color: 'info', icon: '🎯', bg: 'bg-info text-white' },
+      'Beginner': { color: 'success', icon: '📚', bg: 'bg-success text-white' },
+      'Learning': { color: 'secondary', icon: '📖', bg: 'bg-secondary text-white' }
+    };
+    return levels[level] || { color: 'secondary', icon: '📝', bg: 'bg-secondary text-white' };
+  }
+
+  // Display profile in view section with enhanced UI - Show ALL skills earned (from skill_tests) + current skills
+  function displayProfileView(res) {
+    const tests = res.skill_tests || {};
+    const skillsTeach = res.skills_can_teach || [];
+    
+    // Get ALL skills - from current skills_can_teach AND from skill_tests (all skills ever tested)
+    const allSkillNames = new Set();
+    
+    // Add current skills
+    skillsTeach.forEach(skill => allSkillNames.add(skill));
+    
+    // Add all skills that have been tested before (even if not in current list)
+    Object.keys(tests).forEach(skill => allSkillNames.add(skill));
+    
+    const allSkills = Array.from(allSkillNames);
+    
+    // Update skill count badge
+    document.getElementById('skillCountBadge').textContent = `${allSkills.length} Skill${allSkills.length !== 1 ? 's' : ''}`;
+    
+    // Show preferred mode in preferences card
+    if (res.preferred_mode) {
+      const modeIcons = {
+        'online': '🌐',
+        'offline': '🏫',
+        'hybrid': '🔄'
+      };
+      document.getElementById('preferencesContent').innerHTML = `
+        <div class="d-flex align-items-center">
+          <span class="text-muted me-3">Preferred Mode:</span>
+          <span class="badge bg-primary fs-6 px-3 py-2">
+            ${modeIcons[res.preferred_mode] || ''} ${res.preferred_mode.charAt(0).toUpperCase() + res.preferred_mode.slice(1)}
+          </span>
+        </div>
+      `;
+      document.getElementById('preferencesCard').style.display = 'block';
+    } else {
+      document.getElementById('preferencesCard').style.display = 'none';
+    }
+    
+    // Create skill badges with levels - Enhanced UI - Display ALL skills (current + previously earned)
+    let skillsHtml = '';
+    if (allSkills.length > 0) {
+      skillsHtml = '<div class="row g-4">';
+      
+      // Sort skills: tested skills first, then untested
+      const sortedSkills = allSkills.sort((a, b) => {
+        const aTested = tests[a] && tests[a].score ? 1 : 0;
+        const bTested = tests[b] && tests[b].score ? 1 : 0;
+        return bTested - aTested; // Tested skills first
+      });
+      
+      sortedSkills.forEach((skill, index) => {
+        const testData = tests[skill] || {};
+        const level = testData.level || 'Not Tested';
+        const score = testData.score;
+        const attempts = testData.attempts || 0;
+        const badgeInfo = getSkillBadgeInfo(level);
+        const isCurrentSkill = skillsTeach.includes(skill);
+        
+        // Add animation delay for staggered effect
+        const animationDelay = index * 0.1;
+        
+        if (level === 'Not Tested' || !testData.score) {
+          skillsHtml += `
+            <div class="col-12 col-md-6 col-lg-4" style="animation: fadeInUp 0.6s ease-out ${animationDelay}s both;">
+              <div class="card border-warning border-3 h-100 shadow-lg" style="transition: all 0.3s ease;">
+                <div class="card-body p-4">
+                  <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h5 class="mb-0 fw-bold text-dark">${skill}</h5>
+                    <i class="bi bi-exclamation-triangle-fill text-warning fs-3"></i>
+                  </div>
+                  ${!isCurrentSkill ? '<span class="badge bg-secondary mb-2">Previously Tested</span>' : ''}
+                  <div class="mb-3">
+                    <span class="badge bg-warning-subtle text-warning border border-warning fs-6 px-3 py-2">
+                      <i class="bi bi-clock-history"></i> Pending Assessment
+                    </span>
+                  </div>
+                  <p class="text-muted small mb-3">Complete the assessment to earn your skill badge</p>
+                  <a href="/app/skill-test/?skill=${encodeURIComponent(skill)}" class="btn btn-warning w-100 fw-semibold">
+                    <i class="bi bi-pencil-square"></i> Take Assessment
+                  </a>
+                </div>
+              </div>
+            </div>
+          `;
+        } else {
+          skillsHtml += `
+            <div class="col-12 col-md-6 col-lg-4" style="animation: fadeInUp 0.6s ease-out ${animationDelay}s both;">
+              <div class="card border-${badgeInfo.color} border-3 h-100 shadow-lg" style="transition: all 0.3s ease;" onmouseover="this.style.transform='translateY(-5px)'" onmouseout="this.style.transform='translateY(0)'">
+                <div class="card-body p-4">
+                  <div class="text-center mb-3">
+                    <div class="mb-2">
+                      <span class="badge ${badgeInfo.bg} fs-4 px-4 py-3" style="font-size: 1.5rem !important;">
+                        ${badgeInfo.icon} ${level}
+                      </span>
+                    </div>
+                    <h4 class="fw-bold mb-1">${skill}</h4>
+                    ${!isCurrentSkill ? '<span class="badge bg-info mt-1">Previously Earned</span>' : ''}
+                  </div>
+                  
+                  <div class="mb-3 p-3 bg-light rounded">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="small text-muted fw-semibold">Assessment Score</span>
+                      <span class="fw-bold fs-5 text-${badgeInfo.color}">${score}%</span>
+                    </div>
+                    <div class="progress" style="height: 12px; border-radius: 10px;">
+                      <div class="progress-bar bg-${badgeInfo.color}" role="progressbar" style="width: ${score}%" aria-valuenow="${score}" aria-valuemin="0" aria-valuemax="100">
+                        <span class="visually-hidden">${score}%</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="d-flex justify-content-between align-items-center mb-3 p-2 bg-light rounded">
+                    <span class="small text-muted">
+                      <i class="bi bi-arrow-repeat"></i> Attempts
+                    </span>
+                    <span class="fw-bold">${attempts}</span>
+                  </div>
+                  
+                  <a href="/app/skill-test/?skill=${encodeURIComponent(skill)}" class="btn btn-outline-${badgeInfo.color} w-100 fw-semibold">
+                    <i class="bi bi-arrow-clockwise"></i> Retake Test
+                  </a>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      });
+      
+      skillsHtml += '</div>';
+    } else {
+      skillsHtml = `
+        <div class="text-center py-5">
+          <div class="card border-0 bg-light">
+            <div class="card-body py-5">
+              <i class="bi bi-inbox fs-1 text-muted mb-3 d-block"></i>
+              <h5 class="text-muted mb-2">No Skills Added Yet</h5>
+              <p class="text-muted small mb-0">Add skills you can teach to get started and earn badges</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    
+    document.getElementById('profileView').innerHTML = skillsHtml;
+  }
+  
+  document.getElementById('btnSave').addEventListener('click', async function(){
+    const email = getLoggedInEmail();
+    if (!email) {
+      toast('Please login first', 'error');
+      window.location.href = '/app/login/';
+      return;
+    }
+    
+    const fd = new FormData(document.getElementById('profileForm'));
+    const newSkills = (fd.get('teach')||'').split(',').map(s=>s.trim()).filter(Boolean);
+    
+    // Get current skills to detect new ones
+    let currentSkills = [];
+    try {
+      const currentRes = await fetch(api('/api/users/profile/?email=')+encodeURIComponent(email)).then(ok).catch(e=>null);
+      if (currentRes && !currentRes.error) {
+        currentSkills = currentRes.skills_can_teach || [];
+      }
+    } catch(e) {}
+    
+    const body = {
+      email: email.toLowerCase(),
+      preferred_mode: fd.get('mode'),
+      skills_can_teach: newSkills
+    };
+    
+    document.getElementById('spinSave').style.display = 'inline-block';
+    const res = await fetch(api('/api/users/profile/update/'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(ok).catch(e=>({error:String(e)}));
+    document.getElementById('spinSave').style.display = 'none';
+    
+    if(!res.error){ 
+      toast('Profile saved successfully', 'success');
+      
+      // Find new skills that don't have test scores
+      const tests = res.skill_tests || {};
+      const newSkillsNeedingTest = newSkills.filter(skill => {
+        return !tests[skill] || !tests[skill].score;
+      });
+      
+      if (newSkillsNeedingTest.length > 0) {
+        // Redirect to skill test for first new skill
+        const firstNewSkill = newSkillsNeedingTest[0];
+        setTimeout(() => {
+          if (confirm(`You've added new skill: "${firstNewSkill}". Would you like to take the skill test now to prove your knowledge?`)) {
+            window.location.href = `/app/skill-test/?skill=${encodeURIComponent(firstNewSkill)}`;
+            return;
+          }
+        }, 500);
+      }
+      
+      await loadProfileIntoForm(); // Reload profile data
+    } else {
+      toast('Failed to save profile: ' + (res.error || 'Unknown error'), 'error');
+    }
+  });
+  // Auto-load profile on page load
+  (function(){
+    loadProfileIntoForm();
+    
+    // Listen for test completion events
+    window.addEventListener('storage', function(e) {
+      if (e.key === 'skill_test_completed') {
+        // Reload profile when test is completed
+        loadProfileIntoForm();
+      }
+    });
+    
+    // Also check periodically for test completion (in case of same-tab)
+    setInterval(function() {
+      try {
+        const testCompleted = localStorage.getItem('skill_test_completed');
+        if (testCompleted) {
+          const data = JSON.parse(testCompleted);
+          // Only reload if test was completed recently (within last 5 seconds)
+          if (Date.now() - data.timestamp < 5000) {
+            localStorage.removeItem('skill_test_completed');
+            loadProfileIntoForm();
+          }
+        }
+      } catch(e) {}
+    }, 1000);
+  })();
+
+</script>
+{% endblock %}

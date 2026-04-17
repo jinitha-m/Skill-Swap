@@ -1,0 +1,340 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard · SkillSwap{% endblock %}
+{% block content %}
+<style>
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @keyframes pulse {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.05);
+    }
+  }
+  .dashboard-card {
+    animation: fadeInUp 0.6s ease-out;
+    transition: all 0.3s ease;
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(14, 165, 233, 0.15);
+  }
+  .dashboard-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 8px 30px rgba(14, 165, 233, 0.25);
+  }
+  .stat-card {
+    background: linear-gradient(135deg, #0ea5e9 0%, #1d4ed8 100%);
+    color: white;
+    border-radius: 16px;
+    padding: 2rem;
+    animation: fadeInUp 0.6s ease-out;
+    transition: all 0.3s ease;
+  }
+  .stat-card:hover {
+    transform: translateY(-5px) scale(1.02);
+    box-shadow: 0 12px 40px rgba(14, 165, 233, 0.3);
+  }
+  .stat-card.secondary {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  }
+  .stat-card.success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  }
+  .stat-number {
+    font-size: 3.5rem;
+    font-weight: 700;
+    margin: 0.5rem 0;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+  .progress-card {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(14, 165, 233, 0.1);
+    animation: slideIn 0.8s ease-out;
+  }
+  .quick-link-card {
+    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+    border: 2px solid #0ea5e9;
+    border-radius: 16px;
+    transition: all 0.3s ease;
+  }
+  .quick-link-card:hover {
+    background: linear-gradient(135deg, #0ea5e9 0%, #1d4ed8 100%);
+    color: white;
+    transform: scale(1.05);
+  }
+  .quick-link-card:hover .btn {
+    background: white;
+    color: #0ea5e9;
+    border-color: white;
+  }
+</style>
+
+<section class="p-4 p-md-5 rounded-4 mb-4" style="background: linear-gradient(135deg, #0ea5e9 0%, #1d4ed8 100%); color:#fff; box-shadow: 0 8px 32px rgba(14, 165, 233, 0.3);">
+  <div class="d-flex align-items-end justify-content-between">
+    <div>
+      <h1 class="mb-2 fw-bold display-5"><i class="bi bi-speedometer2"></i> Dashboard</h1>
+      <p class="mb-1" style="opacity:.95; font-size: 1.2rem;">Welcome back! Here's your learning overview</p>
+      <p class="mb-0" style="opacity:.85; font-size: 1rem;">
+        <i class="bi bi-building"></i> <strong id="institutionName">VVCE</strong> - Vidyavardhaka College of Engineering
+      </p>
+    </div>
+    <div class="d-none d-md-block">
+      <a class="btn btn-light me-2" href="/app/profile/">
+        <i class="bi bi-person-badge"></i> Profile
+      </a>
+      <a class="btn btn-outline-light" href="/app/recommend/">
+        <i class="bi bi-search"></i> Find Tutors
+      </a>
+    </div>
+  </div>
+</section>
+
+<div class="row g-4 mb-4">
+  <div class="col-12 col-md-4">
+    <div class="stat-card">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <i class="bi bi-people-fill fs-1"></i>
+        <span class="badge bg-white bg-opacity-25 text-white">Total</span>
+      </div>
+      <div class="stat-number" id="usersCount">–</div>
+      <div class="fs-5 opacity-90">Active Users</div>
+      <a class="btn btn-light btn-sm mt-3" href="/app/profile/">
+        <i class="bi bi-person-gear"></i> Manage Profile
+      </a>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="stat-card secondary">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <i class="bi bi-search-heart fs-1"></i>
+        <span class="badge bg-white bg-opacity-25 text-white">AI</span>
+      </div>
+      <div class="fs-3 mb-2">Smart Matching</div>
+      <div class="fs-6 opacity-90 mb-3">Find perfect tutors instantly</div>
+      <a class="btn btn-light btn-sm" href="/app/recommend/">
+        <i class="bi bi-arrow-right-circle"></i> Get Recommendations
+      </a>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="stat-card success">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <i class="bi bi-compass fs-1"></i>
+        <span class="badge bg-white bg-opacity-25 text-white">New</span>
+      </div>
+      <div class="fs-3 mb-2">Explore</div>
+      <div class="fs-6 opacity-90 mb-3">Discover learning opportunities</div>
+      <a class="btn btn-light btn-sm" href="/app/assign/">
+        <i class="bi bi-box-arrow-up-right"></i> Explore Now
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-8">
+    <div class="progress-card card h-100">
+      <div class="card-header bg-primary text-white border-0" style="border-radius: 16px 16px 0 0 !important;">
+        <div class="d-flex justify-content-between align-items-center">
+          <h5 class="mb-0"><i class="bi bi-graph-up-arrow"></i> Your Progress</h5>
+          <a class="btn btn-sm btn-light" href="/app/profile/">
+            <i class="bi bi-eye"></i> View Profile
+          </a>
+        </div>
+      </div>
+      <div class="card-body p-4">
+        <div id="progressEmpty" class="text-center py-5 text-muted">
+          <i class="bi bi-inbox fs-1 d-block mb-3"></i>
+          <p>Sign in to view your learning history</p>
+        </div>
+        <ul id="progressList" class="list-group list-group-flush"></ul>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card dashboard-card h-100">
+      <div class="card-header bg-info text-white border-0" style="border-radius: 16px 16px 0 0 !important;">
+        <h5 class="mb-0"><i class="bi bi-lightning-charge-fill"></i> Quick Actions</h5>
+      </div>
+      <div class="card-body p-4">
+        <div class="d-grid gap-3">
+          <a class="quick-link-card card p-3 text-decoration-none text-dark" href="/app/recommend/">
+            <div class="d-flex align-items-center">
+              <i class="bi bi-search-heart fs-3 text-primary me-3"></i>
+              <div>
+                <div class="fw-bold">Find Tutors</div>
+                <small class="text-muted">AI-powered matching</small>
+              </div>
+            </div>
+          </a>
+          <a class="quick-link-card card p-3 text-decoration-none text-dark" href="/app/profile/">
+            <div class="d-flex align-items-center">
+              <i class="bi bi-person-gear fs-3 text-primary me-3"></i>
+              <div>
+                <div class="fw-bold">Edit Profile</div>
+                <small class="text-muted">Manage skills & badges</small>
+              </div>
+            </div>
+          </a>
+          <a class="quick-link-card card p-3 text-decoration-none text-dark" href="/app/assign/">
+            <div class="d-flex align-items-center">
+              <i class="bi bi-compass fs-3 text-primary me-3"></i>
+              <div>
+                <div class="fw-bold">Explore</div>
+                <small class="text-muted">Discover opportunities</small>
+              </div>
+            </div>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Check for test completion and refresh profile if needed
+  (function() {
+    try {
+      const testCompleted = localStorage.getItem('skill_test_completed');
+      if (testCompleted) {
+        const data = JSON.parse(testCompleted);
+        // Clear the flag
+        localStorage.removeItem('skill_test_completed');
+        // If we're on profile page, reload it
+        if (window.location.pathname.includes('/app/profile/')) {
+          setTimeout(() => window.location.reload(), 500);
+        }
+      }
+    } catch(e) {}
+  })();
+
+  (async function(){
+    // Get dynamic users from API
+    const res = await fetch(api('/api/users/list/')).then(ok).catch(()=>[]);
+    const dynamicCount = Array.isArray(res) ? res.length : 0;
+    
+    // Static users count (pre-added users)
+    const staticCount = 5; // You can adjust this number as needed
+    
+    // Total users = static + dynamic
+    const totalCount = staticCount + dynamicCount;
+    
+    document.getElementById('usersCount').textContent = totalCount;
+    
+    // Animate number counting
+    const countEl = document.getElementById('usersCount');
+    if (totalCount > 0) {
+      let current = 0;
+      const increment = totalCount / 30;
+      const timer = setInterval(() => {
+        current += increment;
+        if (current >= totalCount) {
+          countEl.textContent = totalCount;
+          clearInterval(timer);
+        } else {
+          countEl.textContent = Math.floor(current);
+        }
+      }, 30);
+    }
+    
+    // Load progress for logged-in user
+    let email = null; 
+    try { 
+      email = localStorage.getItem('skillswap_email'); 
+    } catch(e){}
+    
+    if(email){
+      const prof = await fetch(api('/api/users/profile/?email=')+encodeURIComponent(email)).then(ok).catch(()=>null);
+      const list = document.getElementById('progressList');
+      const empty = document.getElementById('progressEmpty');
+      if(prof){
+        const items = [];
+        
+        // Show skill badges progress
+        const skillTests = prof.skill_tests || {};
+        const skills = prof.skills_can_teach || [];
+        skills.forEach(skill => {
+          const testData = skillTests[skill] || {};
+          if (testData.score) {
+            const levelColors = {
+              'Expert': 'danger',
+              'Advanced': 'warning',
+              'Intermediate': 'info',
+              'Beginner': 'success',
+              'Learning': 'secondary'
+            };
+            const levelColor = levelColors[testData.level] || 'primary';
+            items.push(`
+              <li class="list-group-item border-0 px-0 py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-bold text-primary">${skill}</div>
+                    <div class="small text-muted">Skill Assessment Completed</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-${levelColor} fs-6 px-3 py-2">${testData.level || 'N/A'}</span>
+                    <div class="small text-muted mt-1">${testData.score}%</div>
+                  </div>
+                </div>
+              </li>
+            `);
+          }
+        });
+        
+        (prof.assigned_tutors||[]).slice(-5).reverse().forEach(function(a){
+          items.push(`
+            <li class="list-group-item border-0 px-0 py-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="fw-semibold text-primary">${a.skill||a.query||'Session'}</div>
+                  <div class="small text-muted">Tutor: ${a.tutor_name||a.tutor_email||'-'}</div>
+                </div>
+                <span class="badge bg-primary-subtle text-primary">${a.score?Number(a.score).toFixed(3):'—'}</span>
+              </div>
+            </li>
+          `);
+        });
+        
+        (prof.incoming_requests||[]).slice(-3).reverse().forEach(function(r){
+          items.push(`
+            <li class="list-group-item border-0 px-0 py-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="fw-semibold text-info">Request to teach</div>
+                  <div class="small text-muted">From: ${r.requester_email||'-'} · ${r.skill||r.query||''}</div>
+                </div>
+                <i class="bi bi-envelope-check text-info fs-5"></i>
+              </div>
+            </li>
+          `);
+        });
+        
+        if(items.length){ 
+          empty.style.display='none'; 
+          list.innerHTML = items.join(''); 
+        }
+      }
+    }
+  })();
+</script>
+{% endblock %}

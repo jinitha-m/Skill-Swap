@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Explore · SkillSwap{% endblock %}
+{% block content %}
+<section class="p-4 p-md-5 rounded-4 text-white" style="background: radial-gradient(1200px 500px at 50% -10%, rgba(124,58,237,.55), rgba(124,58,237,0) 60%), linear-gradient(135deg,#0f172a 0%, #111827 100%);">
+  <div class="row align-items-center g-4">
+    <div class="col-12 col-lg-7">
+      <h1 class="display-5 fw-bold mb-2">Discover, Learn, Share</h1>
+      <p class="lead mb-3">SkillSwap connects learners and tutors with semantic AI and live session scores. Explore how it all works and jump right in.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary btn-lg" href="/app/recommend/">Find Tutors</a>
+        <a class="btn btn-outline-light btn-lg" href="/app/profile/">Edit Profile</a>
+        <a class="btn btn-outline-info btn-lg" href="/app/dashboard/">Dashboard</a>
+      </div>
+    </div>
+    <div class="col-12 col-lg-5">
+      <div class="card card-elevated glass text-dark">
+        <div class="card-body">
+          <h5 class="card-title">How matching works</h5>
+          <ol class="mb-3">
+            <li>Normalize your query to canonical skills</li>
+            <li>Fetch tutors for those skills</li>
+            <li>Rank by cosine similarity + session scores</li>
+          </ol>
+          <div class="d-flex gap-2 flex-wrap">
+            <span class="badge bg-info">Cosine Similarity</span>
+            <span class="badge bg-primary">Session Score</span>
+            <span class="badge bg-success">Experience</span>
+            <span class="badge bg-warning text-dark">Activity</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="row g-3 mt-3">
+  <div class="col-12 col-md-4">
+    <div class="card card-elevated h-100">
+      <div class="card-body">
+        <h5 class="card-title">Set up your profile</h5>
+        <p class="text-muted">Add the skills you can teach and those you want to learn for tailored results.</p>
+        <a class="btn btn-outline-primary" href="/app/profile/">Update Profile</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card card-elevated h-100">
+      <div class="card-body">
+        <h5 class="card-title">Get recommendations</h5>
+        <p class="text-muted">Search with natural language. We’ll match you to tutors ranked by relevance.</p>
+        <a class="btn btn-outline-success" href="/app/recommend/">Start Matching</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card card-elevated h-100">
+      <div class="card-body">
+        <h5 class="card-title">Track progress</h5>
+        <p class="text-muted">Session scores feed back into rankings to improve future matches.</p>
+        <a class="btn btn-outline-secondary" href="/app/dashboard/">View Dashboard</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

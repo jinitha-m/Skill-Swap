@@ -1,0 +1,493 @@
+{% extends 'base.html' %}
+{% block title %}Skill Test · SkillSwap{% endblock %}
+{% block content %}
+<section class="p-4 p-md-5 rounded-4 mb-3" style="background: linear-gradient(135deg,#10b981 0%, #059669 100%); color:#fff;">
+  <div class="d-flex align-items-end justify-content-between">
+    <div>
+      <h2 class="mb-1 fw-bold">Skill Assessment</h2>
+      <p class="mb-0" style="opacity:.9">Prove your knowledge and earn skill badges</p>
+    </div>
+    <div class="d-none d-md-block">
+      <a class="btn btn-light me-2" href="/app/profile/">Back to Profile</a>
+      <a class="btn btn-outline-light" href="/app/dashboard/">Dashboard</a>
+    </div>
+  </div>
+</section>
+
+<div class="row g-4">
+  <div class="col-12">
+    <div class="card card-elevated">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0" id="testTitle">Skill Test</h5>
+      </div>
+      <div class="card-body">
+        <div id="testInfo" class="alert alert-info mb-4" style="display:none;">
+          <strong>Test Information:</strong>
+          <div id="testInfoContent"></div>
+        </div>
+        <div id="testMonitor" class="alert alert-warning mb-3" style="display:none;">
+          <strong><i class="bi bi-shield-check"></i> Test Integrity Monitoring Active</strong>
+          <div id="monitorStatus" class="mt-2 small"></div>
+          <div id="cameraView" class="mt-2"></div>
+        </div>
+        <div id="testForm" style="display:none;">
+          <div id="questionsContainer"></div>
+          <div class="mt-4 d-flex justify-content-between align-items-center">
+            <button id="btnSubmitTest" class="btn btn-success btn-lg">Submit Test</button>
+            <span class="text-muted" id="questionCount">0 / 10 questions</span>
+          </div>
+        </div>
+        <div id="testResult" style="display:none;"></div>
+        <div id="testLoading" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+          <p class="mt-3 text-muted">Preparing your test...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Define api() and ok() functions if not already defined (from base.html)
+  window.api = window.api || function(path) { 
+    return new URL(path, window.location.origin).toString(); 
+  };
+  window.ok = window.ok || function(res) { 
+    if(!res.ok) throw new Error('HTTP '+res.status); 
+    return res.json(); 
+  };
+  window.toast = window.toast || function(message, type) {
+    const id = 't'+Math.random().toString(36).slice(2);
+    const color = type==='error' ? 'bg-danger' : (type==='success' ? 'bg-success' : 'bg-dark');
+    const el = document.createElement('div');
+    el.className = 'toast align-items-center text-white '+color+' border-0 show mb-2';
+    el.id = id;
+    el.role = 'alert';
+    el.innerHTML = '<div class="d-flex"><div class="toast-body">'+message+'</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>';
+    const container = document.getElementById('toasts') || document.body;
+    container.appendChild(el);
+    setTimeout(()=>{ el.remove(); }, 3500);
+  };
+
+  let currentSkill = null;
+  let currentAttempt = 1;
+  let currentDifficulty = 1;
+  let questions = [];
+  let testActive = false;
+  let cameraStream = null;
+  let violations = 0;
+  let tabSwitchCount = 0;
+  let monitorInterval = null;
+  let cameraCoveredStart = null;
+  let noMotionStart = null;
+  let lastFrameData = null;
+  let canvas = null;
+  let ctx = null;
+  let testStartTime = null;
+
+  // Get email from localStorage
+  function getLoggedInEmail() {
+    try {
+      return localStorage.getItem('skillswap_email');
+    } catch(e) {
+      return null;
+    }
+  }
+
+  // Get skill from URL parameter
+  function getSkillFromURL() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('skill');
+  }
+
+  // Initialize test
+  async function initializeTest() {
+    const email = getLoggedInEmail();
+    const skill = getSkillFromURL();
+    
+    if (!email || !skill) {
+      document.getElementById('testLoading').innerHTML = 
+        '<div class="alert alert-warning">Please <a href="/app/login/">login</a> first and select a skill to test.</div>';
+      return;
+    }
+
+    currentSkill = skill;
+    document.getElementById('testTitle').textContent = `${skill} Skill Test`;
+
+    try {
+      const res = await fetch(api('/api/users/skill_test/generate/'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email, skill})
+      }).then(ok).catch(e => ({error: String(e)}));
+
+      if (res.error) {
+        document.getElementById('testLoading').innerHTML = 
+          `<div class="alert alert-danger">Error: ${res.error}</div>`;
+        return;
+      }
+
+      questions = res.questions || [];
+      currentAttempt = res.attempt || 1;
+      currentDifficulty = res.difficulty || 1;
+      testActive = true;
+      testStartTime = Date.now();
+      violations = 0;
+      tabSwitchCount = 0;
+
+      // Show test info
+      const difficultyNames = ['', 'Beginner', 'Intermediate', 'Advanced', 'Expert', 'Master'];
+      const difficultyBadges = {
+        1: 'bg-success',
+        2: 'bg-info', 
+        3: 'bg-warning',
+        4: 'bg-danger',
+        5: 'bg-dark'
+      };
+      document.getElementById('testInfoContent').innerHTML = `
+        <div class="row g-2 mt-2">
+          <div class="col-6"><strong>Skill:</strong> ${skill}</div>
+          <div class="col-6"><strong>Attempt:</strong> <span class="badge bg-primary">#${currentAttempt}</span></div>
+          <div class="col-6"><strong>Difficulty:</strong> <span class="badge ${difficultyBadges[currentDifficulty] || 'bg-secondary'}">${difficultyNames[currentDifficulty] || 'Expert'}</span></div>
+          <div class="col-6"><strong>Questions:</strong> <span class="badge bg-info">10</span></div>
+        </div>
+      `;
+      document.getElementById('testInfo').style.display = 'block';
+
+      // Render questions
+      renderQuestions();
+      document.getElementById('testLoading').style.display = 'none';
+      document.getElementById('testForm').style.display = 'block';
+      
+      // Start monitoring
+      startMonitoring();
+    } catch(e) {
+      document.getElementById('testLoading').innerHTML = 
+        `<div class="alert alert-danger">Failed to load test: ${e.message}</div>`;
+    }
+  }
+
+  function renderQuestions() {
+    const container = document.getElementById('questionsContainer');
+    let html = '';
+    questions.forEach((q, index) => {
+      html += `
+        <div class="mb-4 p-3 border rounded">
+          <h6 class="mb-3">Question ${index + 1}: ${q.q}</h6>
+          ${q.options.map((opt, optIndex) => `
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="q${index}" id="q${index}_${optIndex}" value="${optIndex}">
+              <label class="form-check-label" for="q${index}_${optIndex}">${opt}</label>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    });
+    container.innerHTML = html;
+    document.getElementById('questionCount').textContent = `${questions.length} questions`;
+  }
+
+  function analyzeFrame(video) {
+    if(!canvas){
+      canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 120;
+      ctx = canvas.getContext('2d');
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    
+    // Calculate average brightness
+    let brightness = 0;
+    for(let i = 0; i < data.length; i += 4){
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      brightness += (r + g + b) / 3;
+    }
+    brightness = brightness / (data.length / 4);
+    
+    // Calculate motion by comparing with last frame
+    let motion = 0;
+    if(lastFrameData){
+      for(let i = 0; i < data.length; i += 4){
+        const diff = Math.abs(data[i] - lastFrameData[i]) + 
+                     Math.abs(data[i+1] - lastFrameData[i+1]) + 
+                     Math.abs(data[i+2] - lastFrameData[i+2]);
+        motion += diff;
+      }
+      motion = motion / (data.length / 4);
+    }
+    lastFrameData = new Uint8ClampedArray(data);
+    
+    return {brightness, motion};
+  }
+
+  function startMonitoring() {
+    // Tab visibility detection
+    document.addEventListener('visibilitychange', function(){
+      if(testActive && document.hidden){
+        tabSwitchCount++;
+        violations++;
+        updateMonitorStatus(`⚠️ Tab switch detected (${tabSwitchCount} time${tabSwitchCount > 1 ? 's' : ''})`);
+        if(tabSwitchCount >= 2){
+          terminateTest('Multiple tab switches detected. Test integrity violated.');
+          return;
+        }
+      }
+    });
+    
+    // Window blur/focus detection
+    window.addEventListener('blur', function(){
+      if(testActive){
+        violations++;
+        updateMonitorStatus('⚠️ Window focus lost');
+        if(violations >= 3){
+          terminateTest('Window focus lost multiple times. Test integrity violated.');
+        }
+      }
+    });
+    
+    // Camera monitoring
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({video: true, audio: false})
+        .then(function(stream){
+          cameraStream = stream;
+          const monitorDiv = document.getElementById('testMonitor');
+          monitorDiv.style.display = 'block';
+          updateMonitorStatus('✅ Camera active - Monitoring motion and presence');
+          
+          const video = document.createElement('video');
+          video.srcObject = stream;
+          video.style.width = '200px';
+          video.style.borderRadius = '8px';
+          video.style.maxWidth = '100%';
+          video.muted = true;
+          video.autoplay = true;
+          video.playsInline = true;
+          video.id = 'testVideo';
+          document.getElementById('cameraView').appendChild(video);
+          
+          video.play().then(function(){
+            setTimeout(function(){
+              lastFrameData = null;
+              cameraCoveredStart = null;
+              noMotionStart = null;
+            }, 1000);
+          });
+          
+          // Monitor camera status and analyze frames
+          monitorInterval = setInterval(function(){
+            const videoEl = document.getElementById('testVideo');
+            if(testActive && cameraStream && videoEl && videoEl.readyState === 4){
+              const tracks = cameraStream.getVideoTracks();
+              if(tracks.length === 0 || tracks[0].readyState !== 'live'){
+                violations++;
+                updateMonitorStatus('⚠️ Camera disconnected');
+                if(violations >= 2){
+                  terminateTest('Camera disconnected or blocked. Test integrity violated.');
+                  return;
+                }
+              }
+              
+              // Analyze video frame for coverage and motion
+              try {
+                const analysis = analyzeFrame(videoEl);
+                const brightness = analysis.brightness;
+                const motion = analysis.motion;
+                
+                // Detect camera coverage (too dark = covered)
+                if(brightness < 30){
+                  if(!cameraCoveredStart){
+                    cameraCoveredStart = Date.now();
+                  }
+                  const coveredDuration = (Date.now() - cameraCoveredStart) / 1000;
+                  if(coveredDuration > 5){
+                    terminateTest('Camera covered for too long ('+Math.round(coveredDuration)+'s). Test integrity violated.');
+                    return;
+                  }
+                  updateMonitorStatus(`⚠️ Camera covered: ${Math.round(coveredDuration)}s (will terminate at 5s)`);
+                } else {
+                  cameraCoveredStart = null;
+                }
+                
+                // Detect no motion (person not present or not moving)
+                if(motion < 5){
+                  if(!noMotionStart){
+                    noMotionStart = Date.now();
+                  }
+                  const noMotionDuration = (Date.now() - noMotionStart) / 1000;
+                  if(noMotionDuration > 10){
+                    terminateTest('No motion detected for too long ('+Math.round(noMotionDuration)+'s). Person may not be present. Test integrity violated.');
+                    return;
+                  }
+                  updateMonitorStatus(`⚠️ No motion: ${Math.round(noMotionDuration)}s (will terminate at 10s)`);
+                } else {
+                  noMotionStart = null;
+                  if(!cameraCoveredStart && !noMotionStart){
+                    updateMonitorStatus('✅ Monitoring active - Motion detected');
+                  }
+                }
+              } catch(e){
+                console.error('Frame analysis error:', e);
+              }
+            }
+          }, 2000);
+        })
+        .catch(function(err){
+          updateMonitorStatus('⚠️ Camera access denied. Test will continue but monitoring is limited.');
+          document.getElementById('testMonitor').style.display = 'block';
+        });
+    } else {
+      updateMonitorStatus('⚠️ Camera not available. Basic monitoring only.');
+      document.getElementById('testMonitor').style.display = 'block';
+    }
+  }
+
+  function updateMonitorStatus(message) {
+    const statusDiv = document.getElementById('monitorStatus');
+    if(statusDiv) {
+      statusDiv.innerHTML = message;
+    }
+  }
+
+  function terminateTest(reason) {
+    testActive = false;
+    violations = 0;
+    tabSwitchCount = 0;
+    cameraCoveredStart = null;
+    noMotionStart = null;
+    lastFrameData = null;
+    
+    if(cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+      cameraStream = null;
+    }
+    if(monitorInterval) {
+      clearInterval(monitorInterval);
+      monitorInterval = null;
+    }
+    if(canvas) {
+      canvas = null;
+      ctx = null;
+    }
+    
+    document.getElementById('testForm').style.display = 'none';
+    document.getElementById('testMonitor').style.display = 'none';
+    document.getElementById('testResult').innerHTML = 
+      `<div class="alert alert-danger"><strong>Test Terminated!</strong><br>${reason}<br><br>Your test has been invalidated due to integrity violations.</div>`;
+    document.getElementById('testResult').style.display = 'block';
+    toast('Test terminated due to integrity violation', 'error');
+  }
+
+  document.getElementById('btnSubmitTest').addEventListener('click', async function() {
+    if (!testActive) {
+      toast('Test has been terminated', 'error');
+      return;
+    }
+
+    const email = getLoggedInEmail();
+    const answers = [];
+    questions.forEach((q, index) => {
+      const selected = document.querySelector(`input[name="q${index}"]:checked`);
+      answers.push(selected ? parseInt(selected.value) : -1);
+    });
+
+    // Check if all questions answered
+    if (answers.some(a => a === -1)) {
+      toast('Please answer all questions before submitting', 'error');
+      return;
+    }
+
+    testActive = false;
+    this.disabled = true;
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Submitting...';
+    
+    // Stop monitoring
+    if(cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+      cameraStream = null;
+    }
+    if(monitorInterval) {
+      clearInterval(monitorInterval);
+      monitorInterval = null;
+    }
+    document.getElementById('testMonitor').style.display = 'none';
+
+    try {
+      const res = await fetch(api('/api/users/skill_test/submit/'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email, skill: currentSkill, answers})
+      }).then(ok).catch(e => ({error: String(e)}));
+
+      document.getElementById('testForm').style.display = 'none';
+      const resultDiv = document.getElementById('testResult');
+      
+      if (res.error) {
+        resultDiv.innerHTML = `<div class="alert alert-danger">Error: ${res.error}</div>`;
+      } else {
+        const levelColors = {
+          'Expert': 'danger',
+          'Advanced': 'warning',
+          'Intermediate': 'info',
+          'Beginner': 'success',
+          'Learning': 'secondary'
+        };
+        const levelColor = levelColors[res.level] || 'primary';
+        
+        resultDiv.innerHTML = `
+          <div class="alert alert-${res.score >= 75 ? 'success' : res.score >= 60 ? 'warning' : 'danger'}">
+            <h4 class="alert-heading">Test Completed!</h4>
+            <hr>
+            <p><strong>Skill:</strong> ${res.skill}</p>
+            <p><strong>Score:</strong> ${res.score}% (${res.score}/${res.total})</p>
+            <p><strong>Level Achieved:</strong> 
+              <span class="badge bg-${levelColor} fs-6">${res.level}</span>
+            </p>
+            <p><strong>Attempt:</strong> #${res.attempt}</p>
+            <hr>
+            <div class="d-flex gap-2">
+              <a href="/app/profile/" class="btn btn-primary" id="viewProfileBtn" onclick="setTimeout(() => { if(window.location.pathname.includes('/app/profile/')) window.location.reload(); }, 100);">View Profile</a>
+              <button onclick="window.location.reload()" class="btn btn-outline-primary">Retake Test</button>
+            </div>
+          </div>
+        `;
+        toast(`Test completed! Level: ${res.level}`, 'success');
+        
+        // Auto-refresh profile page if it's open in another tab/window
+        // Also update localStorage to trigger profile refresh
+        try {
+          localStorage.setItem('skill_test_completed', JSON.stringify({
+            skill: res.skill,
+            level: res.level,
+            score: res.score,
+            timestamp: Date.now()
+          }));
+          
+          // If navigating to profile, ensure it refreshes
+          document.getElementById('viewProfileBtn').addEventListener('click', function() {
+            setTimeout(() => {
+              if (window.location.pathname.includes('/app/profile/')) {
+                window.location.reload();
+              }
+            }, 100);
+          });
+        } catch(e) {}
+      }
+      resultDiv.style.display = 'block';
+    } catch(e) {
+      document.getElementById('testResult').innerHTML = 
+        `<div class="alert alert-danger">Failed to submit test: ${e.message}</div>`;
+      document.getElementById('testResult').style.display = 'block';
+    }
+  });
+
+  // Initialize on page load
+  initializeTest();
+</script>
+{% endblock %}
+

@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}Recommend · SkillSwap{% endblock %}
+{% block content %}
+<section class="p-4 p-md-5 rounded-4 mb-3" style="background: linear-gradient(135deg,#0ea5e9 0%, #1d4ed8 100%); color:#fff;">
+  <div class="d-flex align-items-end justify-content-between">
+  <div>
+    <h2 class="mb-1 fw-bold">Find Tutors</h2>
+    <p class="mb-0" style="opacity:.9">Semantic matching + session scores for better picks.</p>
+  </div>
+    <div class="d-none d-md-block">
+      <a class="btn btn-light me-2" href="/app/profile/">Profile</a>
+      <a class="btn btn-outline-light" href="/app/dashboard/">Dashboard</a>
+    </div>
+  </div>
+</section>
+<form id="recoForm" class="row g-3 card card-elevated glass p-4" onsubmit="return false;" style="background: rgba(255,255,255,.9);">
+  <div class="col-12 col-md-8">
+    <label class="form-label">Query</label>
+    <input class="form-control" name="query" placeholder="machine learning basics" required />
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label">Top N</label>
+    <input class="form-control" name="top_n" value="5" />
+  </div>
+  <div class="col-6 col-md-2 d-flex align-items-end">
+    <button id="btnReco" type="button" class="btn btn-success w-100">Go</button>
+  </div>
+</form>
+<div id="recoList" class="row mt-3 g-3"></div>
+<script>
+  // Get email from localStorage (set during login)
+  function getLoggedInEmail() {
+    try {
+      return localStorage.getItem('skillswap_email');
+    } catch(e) {
+      return null;
+    }
+  }
+  
+  // Check if user is logged in
+  (function() {
+    const email = getLoggedInEmail();
+    if (!email) {
+      document.getElementById('recoForm').innerHTML = '<div class="col-12"><div class="alert alert-warning">Please <a href="/app/login/">login</a> first to get recommendations.</div></div>';
+      return;
+    }
+  })();
+  
+  document.getElementById('btnReco').addEventListener('click', async function(){
+    const email = getLoggedInEmail();
+    if (!email) {
+      toast('Please login first', 'error');
+      window.location.href = '/app/login/';
+      return;
+    }
+    const fd = new FormData(document.getElementById('recoForm'));
+    const body = { email: email.toLowerCase(), query: fd.get('query'), top_n: Number(fd.get('top_n')||5) };
+    const res = await fetch(api('/api/users/recommend/'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(ok).catch(e=>({error:String(e)}));
+    const mount = document.getElementById('recoList');
+    if(res && res.tutors){
+      mount.innerHTML = res.tutors.map(function(t){
+        const sim = (t.sim || t.similarity || 0);
+        const simPercent = Math.round(sim * 100);
+        const rating = (t.session_score!=null ? t.session_score : t.rating)||0;
+        return '<div class="col-12 col-md-6"><div class="card card-elevated h-100">'
+          + '<div class="card-body">\n'
+          + '<div class="d-flex justify-content-between align-items-start">'
+          + '<h5 class="card-title mb-1">'+t.name+'</h5>'
+          + '<span class="badge bg-info-subtle text-dark">Similarity: '+simPercent+'%</span>'
+          + '</div>'
+          + '<div class="d-flex align-items-center gap-2 mb-2 mt-2">'
+          + '<span class="fw-semibold">Rating:</span>'
+          + '<span class="text-warning">'+('★'.repeat(Math.round(rating)))+('☆'.repeat(5-Math.round(rating)))+'</span>'
+          + '<span class="text-muted">(' + Number(rating).toFixed(1) + '/5)</span>'
+          + '</div>'
+          + '<div class="d-flex gap-2">'
+          +   '<a class="btn btn-sm btn-outline-secondary" href="/app/profile/?email='+encodeURIComponent(t.email)+'">Contact</a>'
+          +   '<button data-email="'+(t.email||'')+'" data-skill="'+((t.skills_can_teach||[])[0]||'')+'" class="btn btn-sm btn-warning btn-request">Request to teach</button>'
+          + '</div>'
+          + '</div></div></div>';
+      }).join('');
+      // attach request actions
+      document.querySelectorAll('.btn-request').forEach(function(btn){
+        btn.addEventListener('click', async function(){
+          const email = getLoggedInEmail();
+          if (!email) {
+            toast('Please login first', 'error');
+            return;
+          }
+          const fd = new FormData(document.getElementById('recoForm'));
+          const payload = { requester_email: email.toLowerCase(), tutor_email: this.getAttribute('data-email'), query: fd.get('query'), skill: this.getAttribute('data-skill') };
+          const r = await fetch(api('/api/users/request/'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) }).then(ok).catch(e=>({error:String(e)}));
+          if(!r.error){ toast('Request sent to tutor', 'success'); }
+        });
+      });
+    } else if(res && res.fallback){
+      const sug = (res.fallback||[]).slice(0,5);
+      mount.innerHTML = '<div class="col-12"><div class="card card-elevated">\n'
+        + '<div class="card-body">\n'
+        + '<h5 class="card-title">No exact skill match found</h5>\n'
+        + '<p class="text-muted">Try one of these related skills or refine your query:</p>\n'
+        + '<div>'+sug.map(function(s){ return '<span class="badge bg-light text-dark border me-1 mb-1">'+s.skill+' ('+Math.round(s.score*100)+'%)</span>'; }).join(' ') + '</div>'
+        + '</div></div></div>';
+    } else {
+      mount.innerHTML = '<div class="col-12"><div class="alert alert-warning">Unable to get recommendations. Please try again.</div></div>';
+    }
+  });
+</script>
+{% endblock %}
